@@ -28,6 +28,10 @@ def run_server(multidata, host, port):
 
 
 def setup_and_start_multiworld(*args):
+    import atexit
+    import logging
+    import socket
+    import time
     import zipfile
     from multiprocessing import Process as Subprocess
 
@@ -37,6 +41,18 @@ def setup_and_start_multiworld(*args):
     from settings import get_settings
 
     Utils.init_logging("AP-Quick")
+
+    confirmation = atexit.register(input, "Press enter to close.")
+
+    server = "localhost"
+    port = get_settings().server_options.as_dict()["port"]
+    connect = f"{server}:{port}"
+
+    # Try to fail fast before generating the multi
+    test_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if test_socket.connect_ex((server, port)) == 0:
+        logging.error("A server is already running at %s. Multiworld was not generated.", connect)
+        return
 
     args, seed = Generate.main(Generate.mystery_argparse([]))
     multiworld = Main.main(args, seed)
@@ -50,21 +66,28 @@ def setup_and_start_multiworld(*args):
             zip_file.extract(file, Utils.output_path())
             patch_files.append(Utils.output_path(file.filename))
 
-    subprocesses: list[Subprocess] = []
-
-    server = "localhost"
-    port = get_settings().server_options.as_dict()["port"]
-
     server_process = Subprocess(target=run_server, args=(zip_file_name, server, port))
     server_process.start()
 
-    connect = f"{server}:{port}"
+    # Wait for the server to actually start. If it fails but the server process doesn't die, err
+    # toward letting the player run the clients anyway.
+    for i in range(15):
+        if not server_process.is_alive():
+            logging.error("Server could not start. Clients were not started.")
+            return
+        if test_socket.connect_ex((server, port)) == 0:
+            break
+        logging.info("Failed connection attempt %s", i + 1)
+        time.sleep(1)
+    del test_socket
 
+    subprocesses: list[Subprocess] = []
     for patch_file in patch_files:
         subprocess = Subprocess(target=open_patch, args=(patch_file, connect), daemon=True)
         subprocess.start()
         subprocesses.append(subprocess)
 
+    atexit.unregister(confirmation)
     server_process.join()
 
 
