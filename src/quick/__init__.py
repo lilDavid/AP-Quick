@@ -108,5 +108,6 @@ Launcher.components.append(
         "AP-Quick",
         func=launch,
         component_type=Launcher.Type.TOOL,
+        description="Quickly generate, host, and open clients for a local game.",
     )
 )
