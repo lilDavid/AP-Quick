@@ -11,7 +11,7 @@ def open_patch(patch, connect):
         logging.warning(f"unable to identify component for {patch}")
         return
     try:
-        Launcher.run_component(component, "--connect", connect)
+        Launcher.run_component(component, patch, "--connect", connect)
     except TypeError:
         try:
             Launcher.run_component(component)
