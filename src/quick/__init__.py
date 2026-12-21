@@ -1,4 +1,4 @@
-from worlds import LauncherComponents as Launcher
+from worlds.LauncherComponents import identify, get_exe, components, Component, Type
 
 
 def open_patch(patch, connect):
@@ -6,12 +6,12 @@ def open_patch(patch, connect):
 
     import Launcher
 
-    _, component = Launcher.identify(patch)
+    _, component = identify(patch)
     if component is None:
         logging.warning(f"unable to identify component for {patch}")
         return
     try:
-        Launcher.run_component(component, "--connect", connect)
+        Launcher.run_component(component, patch, "--connect", connect)
     except TypeError:
         try:
             Launcher.run_component(component)
@@ -22,7 +22,7 @@ def open_patch(patch, connect):
 def run_server(multidata, host, port):
     import Launcher
 
-    _, component = Launcher.identify("Host")
+    _, component = identify("Host")
     assert component is not None
     Launcher.run_component(component, multidata, "--host", host, "--port", str(port))
 
@@ -96,18 +96,18 @@ def launch(*args):
     import Utils
 
     if Utils.is_kivy_running():
-        launcher = Launcher.get_exe("Launcher")
+        launcher = get_exe("Launcher")
         assert launcher is not None
         Launcher.launch((*launcher, "AP-Quick", *args), in_terminal=True)
     else:
         setup_and_start_multiworld(*args)
 
 
-Launcher.components.append(
-    Launcher.Component(
+components.append(
+    Component(
         "AP-Quick",
         func=launch,
-        component_type=Launcher.Type.TOOL,
+        component_type=Type.TOOL,
         description="Quickly generate, host, and open clients for a local game.",
     )
 )
